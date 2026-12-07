@@ -6,8 +6,8 @@ Extensão de navegador (Manifest V3) escrita em **TypeScript** para monitorar o 
 
 ## O que o projeto faz
 
-- **Busca por nome do produto:** cria alertas apenas digitando o nome (ex.: `Mouse Logitech G203`).
-- **Preço alvo + preço mínimo opcional:** define o teto desejado e, opcionalmente, um piso mínimo para evitar falsos alertas com acessórios baratos (cabos, capas, películas).
+- **Busca personalizável:** além do **preço alvo** e **preço mínimo opcional**, permite filtrar por **condição** (Todos/Novo/Usado), **ordenação** (Menor preço/Mais relevantes), **somente frete grátis**, **palavras obrigatórias** e **palavras excluídas** (evita acessórios como capas, películas ou peças).
+- **Interface moderna (shadcn/ui + Tailwind CSS):** popup construído com React, Lucide Icons e componentes no padrão shadcn/ui, com abas (`Todos`, `Encontrados`, `Vigiando`) e botão direto para abrir a busca personalizada no Mercado Livre.
 - **Verificação imediata:** ao adicionar um alerta, a busca roda na hora.
 - **Monitoramento em segundo plano:** usa `chrome.alarms` (intervalo configurável de 15, 30 ou 60 minutos) enquanto o navegador estiver aberto.
 - **Notificação clicável + Badge:** mostra a quantidade de ofertas encontradas no ícone da extensão e abre o anúncio ao clicar na notificação ou no botão **Abrir produto**.
@@ -57,7 +57,7 @@ O código em `src/` segue separação em quatro camadas para isolar regras de ne
 ```mermaid
 flowchart LR
     subgraph Presentation["Presentation (src/presentation/)"]
-        POPUP["popup.ts (UI e eventos DOM)"]
+        POPUP["popup.tsx + components/ui (React + shadcn/ui)"]
         BG["background.ts (Service Worker, alarms, notifications)"]
     end
 
@@ -106,8 +106,10 @@ target-price-extension/
 │   │   └── storage/
 │   │       └── chromeStorage.ts  # Leitura e gravacao no chrome.storage.local
 │   └── presentation/
+│       ├── components/ui/        # Componentes shadcn/ui (Button, Input, Card, Badge, Switch)
 │       ├── background.ts         # Service Worker (alarms, badge e notificacoes)
-│       └── popup.ts              # Logica da interface do popup
+│       ├── popup.tsx             # Interface React do popup
+│       └── styles.css            # Tema Tailwind CSS / shadcn/ui
 └── tests/
     └── mercadolivre.test.ts      # Testes unitarios de parsing e regras de preco
 ```
