@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "Target Price — Alerta de Preco",
+  "version": "0.1.0",
+  "description": "Monitore o preco alvo de produtos no Mercado Livre e receba alertas com o link direto.",
+  "permissions": ["storage", "alarms", "notifications"],
+  "host_permissions": [
+    "https://lista.mercadolivre.com.br/*",
+    "https://api.mercadolibre.com/*"
+  ],
+  "icons": {
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Target Price",
+    "default_icon": {
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  }
+}

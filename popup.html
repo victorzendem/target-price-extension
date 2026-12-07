@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Target Price</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="header">
+      <div>
+        <h1>Target Price</h1>
+        <p class="subtitle">Monitor de precos · Mercado Livre</p>
+      </div>
+      <div class="header-actions">
+        <button id="check-all-btn" type="button" class="btn-secondary">Verificar</button>
+        <button id="toggle-settings-btn" type="button" class="btn-icon" title="Configuracoes">⚙</button>
+      </div>
+    </header>
+
+    <section id="settings-panel" class="panel hidden">
+      <h2>Configuracoes</h2>
+      <label class="field">
+        <span>Intervalo de verificacao</span>
+        <select id="interval-select">
+          <option value="15">A cada 15 minutos</option>
+          <option value="30">A cada 30 minutos</option>
+          <option value="60">A cada 60 minutos</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>Token API Mercado Livre (opcional)</span>
+        <input id="token-input" type="password" placeholder="APP_USR-... (se quiser usar API oficial)" />
+      </label>
+      <button id="save-settings-btn" type="button" class="btn-primary">Salvar configuracoes</button>
+    </section>
+
+    <form id="alert-form" class="panel">
+      <label class="field">
+        <span>Produto que voce procura</span>
+        <input id="query-input" type="text" required placeholder="Ex: Mouse Logitech G203" />
+      </label>
+      <div class="row">
+        <label class="field">
+          <span>Preco alvo (R$)</span>
+          <input id="target-input" type="number" step="0.01" min="0.01" required placeholder="150,00" />
+        </label>
+        <label class="field">
+          <span>Minimo (opcional)</span>
+          <input id="min-input" type="number" step="0.01" min="0" placeholder="50,00" />
+        </label>
+      </div>
+      <button id="add-btn" type="submit" class="btn-primary">Adicionar e verificar agora</button>
+    </form>
+
+    <main>
+      <div id="empty-state" class="empty hidden">
+        Nenhum alerta criado ainda. Adicione um produto acima para comecar.
+      </div>
+      <ul id="alerts-list" class="alerts-list"></ul>
+    </main>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

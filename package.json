@@ -1,0 +1,18 @@
+{
+  "name": "target-price-extension",
+  "version": "0.1.0",
+  "description": "Extensao de navegador em TypeScript para monitorar preco alvo de produtos no Mercado Livre",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "esbuild tests/mercadolivre.test.ts --bundle --platform=node --format=esm | node --input-type=module"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.0.287",
+    "@types/node": "^26.6.11",
+    "esbuild": "^0.24.2",
+    "typescript": "^5.7.2"
+  }
+}
