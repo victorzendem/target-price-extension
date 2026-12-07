@@ -1,4 +1,9 @@
-import { evaluateListings, type PriceAlert } from '../domain/alert';
+import {
+  DEFAULT_SEARCH_FILTERS,
+  evaluateListings,
+  type PriceAlert,
+  type SearchFilters,
+} from '../domain/alert';
 import { searchMercadoLivre, type SearchOutcome } from '../infrastructure/providers/mercadoLivreClient';
 import { getAlerts, getSettings, saveAlerts } from '../infrastructure/storage/chromeStorage';
 
@@ -32,7 +37,12 @@ export function applySearchOutcome(
     };
   }
 
-  const { match, lowestSeen } = evaluateListings(outcome.listings, alert.targetPrice, alert.minPrice);
+  const { match, lowestSeen } = evaluateListings(
+    outcome.listings,
+    alert.targetPrice,
+    alert.minPrice,
+    alert.filters
+  );
 
   if (match) {
     return {
@@ -57,7 +67,7 @@ export function applySearchOutcome(
       matchedProduct: undefined,
       errorMessage: lowestSeen
         ? undefined
-        : 'Anuncios encontrados ficaram abaixo do preco minimo configurado.',
+        : 'Anuncios encontrados foram filtrados pelo preco minimo ou palavras-chave.',
       lastCheckedAt: now,
     },
   };
@@ -78,7 +88,7 @@ export async function checkAlerts(targetAlertId?: string): Promise<{
       updatedAlerts.push(alert);
       continue;
     }
-    const outcome = await searchMercadoLivre(alert.query, settings.mlAccessToken);
+    const outcome = await searchMercadoLivre(alert.query, alert.filters, settings.mlAccessToken);
     const { updated, newlyMatched } = applySearchOutcome(alert, outcome);
     updatedAlerts.push(updated);
     if (newlyMatched) newlyFound.push(updated);
@@ -92,12 +102,18 @@ export async function checkAlerts(targetAlertId?: string): Promise<{
   return { alerts: updatedAlerts, newlyFound };
 }
 
-export async function addAlert(query: string, targetPrice: number, minPrice?: number): Promise<PriceAlert> {
+export async function addAlert(input: {
+  query: string;
+  targetPrice: number;
+  minPrice?: number;
+  filters?: SearchFilters;
+}): Promise<PriceAlert> {
   const newAlert: PriceAlert = {
     id: crypto.randomUUID(),
-    query,
-    targetPrice,
-    minPrice,
+    query: input.query,
+    targetPrice: input.targetPrice,
+    minPrice: input.minPrice,
+    filters: input.filters ?? DEFAULT_SEARCH_FILTERS,
     status: 'watching',
     createdAt: Date.now(),
   };

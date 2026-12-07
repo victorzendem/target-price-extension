@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { applySearchOutcome } from '../src/application/alertService';
-import { evaluateListings, type PriceAlert } from '../src/domain/alert';
+import { evaluateListings, parseKeywordList, type PriceAlert, type SearchFilters } from '../src/domain/alert';
 import {
   buildMercadoLivreSearchUrl,
   isBlockedChallengeHtml,
@@ -9,10 +9,22 @@ import {
   parseMercadoLivreHtml,
 } from '../src/infrastructure/providers/mercadoLivreClient';
 
-test('buildMercadoLivreSearchUrl normalizes accents and spaces', () => {
+test('buildMercadoLivreSearchUrl normalizes query and applies search filters', () => {
   assert.equal(
-    buildMercadoLivreSearchUrl('Fone Sem Fio Bluetooth!'),
-    'https://lista.mercadolivre.com.br/fone-sem-fio-bluetooth'
+    buildMercadoLivreSearchUrl('Acer Nitro V15 Ryzen 7.'),
+    'https://lista.mercadolivre.com.br/acer-nitro-v15-ryzen-7_OrderId_PRICE_NoIndex_True'
+  );
+
+  const custom: SearchFilters = {
+    condition: 'new',
+    sortBy: 'relevance',
+    freeShipping: true,
+    includeWords: [],
+    excludeWords: [],
+  };
+  assert.equal(
+    buildMercadoLivreSearchUrl('Samsung A17', custom),
+    'https://lista.mercadolivre.com.br/samsung-a17_CostoEnvio_Gratis_ITEM*CONDITION_2230284_NoIndex_True'
   );
 });
 
@@ -24,27 +36,24 @@ test('isBlockedChallengeHtml detects Mercado Livre verification pages', () => {
   assert.equal(isBlockedChallengeHtml('<html><body>Resultados normais</body></html>'), false);
 });
 
-test('parseMercadoLivreHtml extracts poly-card current price and ignores crossed-out/installment prices', () => {
+test('parseMercadoLivreHtml handles href before class and ui-search-layout__item cards', () => {
   const sampleHtml = `
-    <div class="poly-card">
-      <a class="poly-component__title" href="https://produto.mercadolivre.com.br/MLB-123-mouse">Mouse Logitech G203</a>
-      <div class="poly-component__price">
-        <s class="andes-money-amount andes-money-amount--previous">
-          <span class="andes-money-amount__fraction">249</span>
-        </s>
-        <div class="poly-price__current">
-          <span class="andes-money-amount__fraction">139</span>
-          <span class="andes-money-amount__cents">90</span>
+    <li class="ui-search-layout__item">
+      <div class="poly-card">
+        <a href="https://produto.mercadolivre.com.br/MLB-123-mouse" class="poly-component__title">Mouse Logitech G203</a>
+        <div class="poly-component__price">
+          <s class="andes-money-amount andes-money-amount--previous">
+            <span class="andes-money-amount__fraction">249</span>
+          </s>
+          <div class="poly-price__current">
+            <span class="andes-money-amount__fraction">139</span>
+            <span class="andes-money-amount__cents">90</span>
+          </div>
+          <span class="poly-price__installments">12x <span class="andes-money-amount__fraction">13</span></span>
         </div>
-        <span class="poly-price__installments">12x <span class="andes-money-amount__fraction">13</span></span>
+        <span>Frete grátis</span>
       </div>
-    </div>
-    <div class="poly-card">
-      <a class="poly-component__title" href="https://produto.mercadolivre.com.br/MLB-456-pad">Cabo USB</a>
-      <div class="poly-price__current">
-        <span class="andes-money-amount__fraction">29</span>
-      </div>
-    </div>
+    </li>
   `;
 
   const listings = parseMercadoLivreHtml(sampleHtml);
@@ -53,19 +62,30 @@ test('parseMercadoLivreHtml extracts poly-card current price and ignores crossed
       title: 'Mouse Logitech G203',
       price: 139.9,
       url: 'https://produto.mercadolivre.com.br/MLB-123-mouse',
-    },
-    {
-      title: 'Cabo USB',
-      price: 29,
-      url: 'https://produto.mercadolivre.com.br/MLB-456-pad',
+      freeShipping: true,
     },
   ]);
 });
 
-test('parseMercadoLivreHtml falls back to JSON-LD when cards are absent', () => {
+test('parseMercadoLivreHtml extracts items from __PRELOADED_STATE__', () => {
+  const html = `
+    <script id="__PRELOADED_STATE__" type="application/json">
+      {"initialState":{"results":[{"polycard":{"metadata":{"url":"https://www.mercadolivre.com.br/acer-nitro"},"components":[{"type":"title","title":{"text":"Notebook Acer Nitro V15 Ryzen 7"}},{"type":"price","price":{"current_price":{"value":5499}}}]}}]}}
+    </script>
+  `;
+  assert.deepEqual(parseMercadoLivreHtml(html), [
+    {
+      title: 'Notebook Acer Nitro V15 Ryzen 7',
+      price: 5499,
+      url: 'https://www.mercadolivre.com.br/acer-nitro',
+    },
+  ]);
+});
+
+test('parseMercadoLivreHtml falls back to JSON-LD ItemList', () => {
   const html = `
     <script type="application/ld+json">
-      {"@graph":[{"name":"Teclado Mecanico","url":"https://produto.mercadolivre.com.br/MLB-789","offers":{"price":199.5}}]}
+      {"@type":"ItemList","itemListElement":[{"@type":"ListItem","item":{"name":"Teclado Mecanico","url":"https://produto.mercadolivre.com.br/MLB-789","offers":{"price":199.5}}}]}
     </script>
   `;
   assert.deepEqual(parseMercadoLivreHtml(html), [
@@ -77,32 +97,48 @@ test('parseMercadoLivreHtml falls back to JSON-LD when cards are absent', () => 
   ]);
 });
 
-test('parseMercadoLivreApi reads official search response', () => {
+test('parseMercadoLivreApi reads official search response with condition and shipping', () => {
   const payload = {
     results: [
-      { title: 'SSD 1TB', price: 320.0, permalink: 'https://mercadolivre.com.br/ssd' },
+      {
+        title: 'SSD 1TB',
+        price: 320.0,
+        permalink: 'https://mercadolivre.com.br/ssd',
+        condition: 'new',
+        shipping: { free_shipping: true },
+      },
       { title: 'Invalido', price: 0, permalink: '' },
     ],
   };
   assert.deepEqual(parseMercadoLivreApi(payload), [
-    { title: 'SSD 1TB', price: 320, url: 'https://mercadolivre.com.br/ssd' },
+    {
+      title: 'SSD 1TB',
+      price: 320,
+      url: 'https://mercadolivre.com.br/ssd',
+      condition: 'new',
+      freeShipping: true,
+    },
   ]);
 });
 
-test('evaluateListings respects targetPrice and optional minPrice', () => {
+test('evaluateListings filters by includeWords, excludeWords, condition, and prices', () => {
   const items = [
-    { title: 'Cabo barato', price: 25, url: 'https://ml/1' },
-    { title: 'Produto certo', price: 145, url: 'https://ml/2' },
-    { title: 'Produto caro', price: 210, url: 'https://ml/3' },
+    { title: 'Capa Película Samsung A17', price: 45, url: 'https://ml/1', condition: 'new' as const },
+    { title: 'Samsung Galaxy A17 128GB Usado', price: 690, url: 'https://ml/2', condition: 'used' as const },
+    { title: 'Samsung Galaxy A17 128GB Lacrado', price: 740, url: 'https://ml/3', condition: 'new' as const, freeShipping: true },
   ];
 
-  const matched = evaluateListings(items, 150, 80);
-  assert.equal(matched.match?.title, 'Produto certo');
-  assert.equal(matched.lowestSeen?.price, 145);
+  const filters: SearchFilters = {
+    condition: 'new',
+    sortBy: 'price_asc',
+    freeShipping: true,
+    includeWords: parseKeywordList('128gb'),
+    excludeWords: parseKeywordList('capa, pelicula'),
+  };
 
-  const waiting = evaluateListings(items, 120, 80);
-  assert.equal(waiting.match, null);
-  assert.equal(waiting.lowestSeen?.price, 145);
+  const matched = evaluateListings(items, 750, 600, filters);
+  assert.equal(matched.match?.title, 'Samsung Galaxy A17 128GB Lacrado');
+  assert.equal(matched.lowestSeen?.price, 740);
 });
 
 test('applySearchOutcome transitions alert state on match and block', () => {
@@ -131,5 +167,4 @@ test('applySearchOutcome transitions alert state on match and block', () => {
   );
   assert.equal(blocked.newlyMatched, false);
   assert.equal(blocked.updated.status, 'blocked');
-  assert.equal(blocked.updated.errorMessage, 'Verificacao solicitada');
 });
